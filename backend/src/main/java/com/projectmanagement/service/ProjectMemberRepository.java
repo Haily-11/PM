@@ -1,0 +1,19 @@
+package com.projectmanagement.service;
+
+import com.projectmanagement.module.project.entity.ProjectMember;
+
+import java.util.List;
+import java.util.Optional;
+
+public interface ProjectMemberRepository {
+
+    ProjectMember create(Long projectId, Long userId, String memberRole);
+
+    List<ProjectMember> findByProjectId(Long projectId);
+
+    List<Long> findProjectIdsByUserId(Long userId);
+
+    Optional<ProjectMember> findByProjectIdAndUserId(Long projectId, Long userId);
+
+    void deleteByProjectIdAndUserId(Long projectId, Long userId);
+}
