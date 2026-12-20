@@ -54,6 +54,13 @@ export async function listProjectTasks(id) {
   return response.data.data
 }
 
+export {
+  listProjectStages,
+  createProjectStage,
+  updateProjectStage,
+  changeProjectStageStatus
+} from "./stage.js"
+
 export async function createProjectTask(id, task) {
   const response = await http.post(`/projects/${id}/tasks`, task)
   return response.data.data
@@ -68,7 +75,12 @@ export async function changeProjectTaskStatus(id, taskId, status) {
   return response.data.data
 }
 
-export async function changeProjectTaskProgress(id, taskId, progress) {
-  const response = await http.patch(`/projects/${id}/tasks/${taskId}/progress`, { progress })
+export async function changeProjectTaskProgress(id, taskId, progress, description = "") {
+  const response = await http.patch(`/projects/${id}/tasks/${taskId}/progress`, { progress, description })
+  return response.data.data
+}
+
+export async function listProjectTaskProgressHistory(id, taskId) {
+  const response = await http.get(`/projects/${id}/tasks/${taskId}/progress-history`)
   return response.data.data
 }

@@ -10,9 +10,11 @@ import {
   deleteProjectTask,
   listProjectMemberCandidates,
   listProjectMembers,
+  listProjectStages,
   listProjectTasks,
   listProjects,
   listProjectStatusHistory,
+  listProjectTaskProgressHistory,
   listReferenceDepartments,
   removeProjectMember,
   updateProject
@@ -31,10 +33,16 @@ const memberError = ref("")
 const taskProject = ref(null)
 const tasks = ref([])
 const taskMembers = ref([])
+const taskStages = ref([])
 const taskError = ref("")
+const progressDescription = ref("")
+const progressHistoryTask = ref(null)
+const progressHistory = ref([])
 const taskForm = reactive({
   title: "",
   description: "",
+  stageId: "",
+  weight: 1,
   assigneeId: "",
   priority: "NORMAL",
   plannedStartDate: "",
@@ -145,12 +153,14 @@ async function showTasks(project) {
   taskProject.value = project
   resetTaskForm()
   try {
-    const [taskData, memberData] = await Promise.all([
+    const [taskData, memberData, stageData] = await Promise.all([
       listProjectTasks(project.id),
-      listProjectMembers(project.id)
+      listProjectMembers(project.id),
+      listProjectStages(project.id)
     ])
     tasks.value = taskData
     taskMembers.value = memberData
+    taskStages.value = stageData
   } catch (error) {
     taskError.value = error.response?.data?.message ?? "任务加载失败，请稍后重试"
   }
@@ -166,6 +176,8 @@ async function submitTask() {
     const task = await createProjectTask(taskProject.value.id, {
       title: taskForm.title.trim(),
       description: taskForm.description.trim(),
+      stageId: taskForm.stageId || null,
+      weight: Number(taskForm.weight),
       assigneeId: taskForm.assigneeId || null,
       priority: taskForm.priority,
       plannedStartDate: taskForm.plannedStartDate || null,
@@ -192,11 +204,24 @@ async function updateTaskStatus(task, status) {
 async function updateTaskProgress(task, event) {
   const progress = Number(event.target.value)
   try {
-    const saved = await changeProjectTaskProgress(taskProject.value.id, task.id, progress)
+    const saved = await changeProjectTaskProgress(
+      taskProject.value.id, task.id, progress, progressDescription.value
+    )
     replaceTask(saved)
+    progressDescription.value = ""
     await searchProjects()
   } catch (error) {
     taskError.value = error.response?.data?.message ?? "任务进度更新失败，请稍后重试"
+  }
+}
+
+async function showTaskProgressHistory(task) {
+  taskError.value = ""
+  try {
+    progressHistoryTask.value = task
+    progressHistory.value = await listProjectTaskProgressHistory(taskProject.value.id, task.id)
+  } catch (error) {
+    taskError.value = error.response?.data?.message ?? "进度历史加载失败，请稍后重试"
   }
 }
 
@@ -218,16 +243,22 @@ function replaceTask(saved) {
 function resetTaskForm() {
   taskForm.title = ""
   taskForm.description = ""
+  taskForm.stageId = ""
+  taskForm.weight = 1
   taskForm.assigneeId = ""
   taskForm.priority = "NORMAL"
   taskForm.plannedStartDate = ""
   taskForm.plannedEndDate = ""
+  progressDescription.value = ""
 }
 
 function closeTasks() {
   taskProject.value = null
   tasks.value = []
   taskMembers.value = []
+  taskStages.value = []
+  progressHistoryTask.value = null
+  progressHistory.value = []
   taskError.value = ""
   resetTaskForm()
 }
@@ -569,7 +600,7 @@ function statusName(status) {
       <ul v-else class="member-list">
         <li v-for="member in members" :key="member.id">
           <span>{{ member.displayName }}（{{ member.account }}）</span>
-          <button class="text-button" type="button" @click="removeMember(member)">移除</button>
+          <button class="text-button" type="button" @click="removeMember(member)">退出项目</button>
         </li>
       </ul>
     </div>
@@ -585,6 +616,13 @@ function statusName(status) {
       <form class="task-toolbar" @submit.prevent="submitTask">
         <input v-model="taskForm.title" placeholder="任务标题">
         <input v-model="taskForm.description" placeholder="任务说明">
+        <select v-model="taskForm.stageId">
+          <option value="">暂不关联阶段</option>
+          <option v-for="stage in taskStages" :key="stage.id" :value="stage.id">
+            {{ stage.stageOrder }}. {{ stage.stageName }}
+          </option>
+        </select>
+        <input v-model.number="taskForm.weight" min="0" step="0.01" type="number" placeholder="任务权重">
         <select v-model="taskForm.assigneeId">
           <option value="">暂不分配</option>
           <option v-for="member in taskMembers" :key="member.userId" :value="member.userId">
@@ -599,6 +637,7 @@ function statusName(status) {
         </select>
         <button type="submit">新增任务</button>
       </form>
+      <input v-model="progressDescription" class="progress-description-input" placeholder="填写本次进度更新说明后，再修改任务进度">
       <p v-if="taskError" class="error-message">{{ taskError }}</p>
       <p v-if="!tasks.length" class="empty-message">暂无任务</p>
       <table v-else>
@@ -619,10 +658,27 @@ function statusName(status) {
               </select>
             </td>
             <td><input :value="task.progress" min="0" max="100" type="number" @change="updateTaskProgress(task, $event)"></td>
-            <td><button class="text-button" type="button" @click="removeTask(task)">删除</button></td>
+            <td>
+              <button class="text-button" type="button" @click="showTaskProgressHistory(task)">进度历史</button>
+              <button class="text-button" type="button" @click="removeTask(task)">停用任务</button>
+            </td>
           </tr>
         </tbody>
       </table>
+      <div v-if="progressHistoryTask" class="progress-history-panel">
+        <div class="history-heading">
+          <h4>{{ progressHistoryTask.title }} · 进度历史</h4>
+          <button class="secondary" type="button" @click="progressHistoryTask = null">关闭</button>
+        </div>
+        <p v-if="!progressHistory.length" class="empty-message">暂无进度历史</p>
+        <ol v-else class="history-list">
+          <li v-for="item in progressHistory" :key="item.id">
+            <strong>{{ item.progress }}%</strong>
+            <span>{{ item.recordedByName }} · {{ item.recordedAt }}</span>
+            <p>{{ item.description || "无说明" }}</p>
+          </li>
+        </ol>
+      </div>
     </div>
   </section>
 </template>

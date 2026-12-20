@@ -4,17 +4,37 @@ import { useRoute } from "vue-router"
 
 import {
   getProject,
+  createProjectStage,
+  listProjectStages,
   listProjectMembers,
   listProjectStatusHistory,
-  listProjectTasks
+  listProjectTasks,
+  listProjectTaskProgressHistory,
+  updateProjectStage
 } from "../../api/project/index.js"
 
 const route = useRoute()
 const project = ref(null)
 const members = ref([])
+const stages = ref([])
 const tasks = ref([])
 const statusHistory = ref([])
+const progressHistoryTask = ref(null)
+const progressHistory = ref([])
 const errorMessage = ref("")
+const editingStageId = ref(null)
+const stageForm = ref({
+  stageName: "",
+  stageOrder: 1,
+  description: "",
+  plannedStartDate: "",
+  plannedEndDate: "",
+  actualStartDate: "",
+  actualEndDate: "",
+  weight: 0,
+  progress: 0,
+  status: "NOT_STARTED"
+})
 
 onMounted(loadDetail)
 
@@ -22,13 +42,15 @@ async function loadDetail() {
   errorMessage.value = ""
   try {
     const projectId = route.params.projectId
-    const [projectData, memberData, taskData, historyData] = await Promise.all([
+    const [projectData, stageData, memberData, taskData, historyData] = await Promise.all([
       getProject(projectId),
+      listProjectStages(projectId),
       listProjectMembers(projectId),
       listProjectTasks(projectId),
       listProjectStatusHistory(projectId)
     ])
     project.value = projectData
+    stages.value = stageData
     members.value = memberData
     tasks.value = taskData
     statusHistory.value = historyData
@@ -58,6 +80,60 @@ function projectStatusName(status) {
 
 function taskStatusName(status) {
   return taskStatusNames[status] ?? status
+}
+
+async function showProgressHistory(task) {
+  try {
+    progressHistoryTask.value = task
+    progressHistory.value = await listProjectTaskProgressHistory(route.params.projectId, task.id)
+  } catch (error) {
+    errorMessage.value = error.response?.data?.message ?? "进度历史加载失败，请稍后重试"
+  }
+}
+
+function resetStageForm() {
+  editingStageId.value = null
+  stageForm.value = {
+    stageName: "",
+    stageOrder: stages.value.length + 1,
+    description: "",
+    plannedStartDate: "",
+    plannedEndDate: "",
+    actualStartDate: "",
+    actualEndDate: "",
+    weight: 0,
+    progress: 0,
+    status: "NOT_STARTED"
+  }
+}
+
+function editStage(stage) {
+  editingStageId.value = stage.id
+  stageForm.value = { ...stage }
+}
+
+async function submitStage() {
+  try {
+    const projectId = route.params.projectId
+    const payload = {
+      ...stageForm.value,
+      description: (stageForm.value.description ?? "").trim(),
+      plannedStartDate: stageForm.value.plannedStartDate || null,
+      plannedEndDate: stageForm.value.plannedEndDate || null,
+      actualStartDate: stageForm.value.actualStartDate || null,
+      actualEndDate: stageForm.value.actualEndDate || null
+    }
+    const saved = editingStageId.value
+      ? await updateProjectStage(projectId, editingStageId.value, payload)
+      : await createProjectStage(projectId, payload)
+    const index = stages.value.findIndex(stage => stage.id === saved.id)
+    if (index >= 0) stages.value[index] = saved
+    else stages.value.push(saved)
+    stages.value.sort((left, right) => left.stageOrder - right.stageOrder)
+    resetStageForm()
+  } catch (error) {
+    errorMessage.value = error.response?.data?.message ?? "阶段保存失败，请稍后重试"
+  }
 }
 </script>
 
@@ -93,6 +169,37 @@ function taskStatusName(status) {
 
       <div class="detail-grid">
         <section class="table-card detail-section">
+          <h3>项目阶段（{{ stages.length }}）</h3>
+          <div class="stage-form">
+            <input v-model="stageForm.stageName" placeholder="阶段名称">
+            <input v-model.number="stageForm.stageOrder" min="1" type="number" placeholder="顺序">
+            <input v-model.number="stageForm.weight" min="0" step="0.01" type="number" placeholder="权重">
+            <select v-model="stageForm.status">
+              <option value="NOT_STARTED">未开始</option>
+              <option value="IN_PROGRESS">进行中</option>
+              <option value="PAUSED">已暂停</option>
+              <option value="COMPLETED">已完成</option>
+              <option value="CANCELLED">已取消</option>
+            </select>
+            <button type="button" @click="submitStage">{{ editingStageId ? "保存阶段" : "新增阶段" }}</button>
+            <button v-if="editingStageId" class="secondary" type="button" @click="resetStageForm">取消编辑</button>
+          </div>
+          <p v-if="!stages.length" class="empty-message">暂无项目阶段</p>
+          <table v-else>
+            <thead><tr><th>顺序</th><th>阶段名称</th><th>状态</th><th>进度</th><th>计划时间</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr v-for="stage in stages" :key="stage.id">
+                <td>{{ stage.stageOrder }}</td>
+                <td>{{ stage.stageName }}</td>
+                <td>{{ stage.status }}</td>
+                <td>{{ stage.progress }}%</td>
+                <td>{{ stage.plannedStartDate || "—" }} 至 {{ stage.plannedEndDate || "—" }}</td>
+                <td><button class="secondary" type="button" @click="editStage(stage)">编辑</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+        <section class="table-card detail-section">
           <h3>项目成员（{{ members.length }}）</h3>
           <p v-if="!members.length" class="empty-message">暂无项目成员</p>
           <table v-else>
@@ -112,18 +219,34 @@ function taskStatusName(status) {
           <h3>任务列表（{{ tasks.length }}）</h3>
           <p v-if="!tasks.length" class="empty-message">暂无任务</p>
           <table v-else>
-            <thead><tr><th>任务</th><th>状态</th><th>进度</th><th>负责人</th></tr></thead>
+            <thead><tr><th>任务</th><th>状态</th><th>进度</th><th>负责人</th><th>操作</th></tr></thead>
             <tbody>
               <tr v-for="task in tasks" :key="task.id">
                 <td>{{ task.title }}</td>
                 <td>{{ taskStatusName(task.status) }}</td>
                 <td>{{ task.progress }}%</td>
                 <td>{{ task.assigneeId || "未分配" }}</td>
+                <td><button class="secondary" type="button" @click="showProgressHistory(task)">进度历史</button></td>
               </tr>
             </tbody>
           </table>
         </section>
       </div>
+
+      <section v-if="progressHistoryTask" class="detail-section history-section">
+        <div class="history-heading">
+          <h3>{{ progressHistoryTask.title }} · 进度历史</h3>
+          <button class="secondary" type="button" @click="progressHistoryTask = null">关闭</button>
+        </div>
+        <p v-if="!progressHistory.length" class="empty-message">暂无进度历史</p>
+        <ol v-else class="history-list">
+          <li v-for="item in progressHistory" :key="item.id">
+            <strong>{{ item.progress }}%</strong>
+            <span>{{ item.recordedByName }} · {{ item.recordedAt }}</span>
+            <p>{{ item.description || "无说明" }}</p>
+          </li>
+        </ol>
+      </section>
 
       <section class="detail-section history-section">
         <h3>状态变更历史</h3>
@@ -189,6 +312,18 @@ function taskStatusName(status) {
 
 .detail-section h3 {
   margin-top: 0;
+}
+
+.stage-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.stage-form input,
+.stage-form select {
+  min-width: 110px;
 }
 
 .detail-description {
