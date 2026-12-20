@@ -17,5 +17,5 @@ public interface ProjectTaskRepository {
 
     ProjectTask save(ProjectTask task);
 
-    void deleteById(Long id);
+    void disableById(Long id);
 }

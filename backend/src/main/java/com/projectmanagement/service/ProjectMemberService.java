@@ -68,7 +68,11 @@ public final class ProjectMemberService {
         if (user.role() != UserRole.PROJECT_MEMBER) {
             throw new InvalidProjectDataException("只能添加项目成员角色的用户");
         }
-        if (members.findByProjectIdAndUserId(projectId, userId).isPresent()) {
+        java.util.Optional<ProjectMember> existing = members.findByProjectIdAndUserId(projectId, userId);
+        if (existing.isPresent() && !existing.get().enabled()) {
+            return new MemberDetails(members.enableByProjectIdAndUserId(projectId, userId), user);
+        }
+        if (existing.isPresent()) {
             throw new DuplicateProjectMemberException();
         }
         return new MemberDetails(members.create(projectId, userId, "MEMBER"), user);
@@ -85,7 +89,7 @@ public final class ProjectMemberService {
         if (members.findByProjectIdAndUserId(projectId, userId).isEmpty()) {
             throw new InvalidProjectDataException("该用户不是项目成员");
         }
-        members.deleteByProjectIdAndUserId(projectId, userId);
+        members.disableByProjectIdAndUserId(projectId, userId);
     }
 
     private Project project(Long projectId) {

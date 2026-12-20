@@ -15,5 +15,7 @@ public interface ProjectMemberRepository {
 
     Optional<ProjectMember> findByProjectIdAndUserId(Long projectId, Long userId);
 
-    void deleteByProjectIdAndUserId(Long projectId, Long userId);
+    void disableByProjectIdAndUserId(Long projectId, Long userId);
+
+    ProjectMember enableByProjectIdAndUserId(Long projectId, Long userId);
 }

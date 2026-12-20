@@ -58,8 +58,8 @@ public final class ProjectTaskController {
         AuthController.LoginData currentUser = currentUser(session);
         return ApiResponse.success("任务创建成功", ProjectTaskVO.from(taskService.create(
                 projectId, userId(currentUser), currentUser.role(), request.title(), request.description(),
-                parseOptionalId(request.assigneeId()), request.priority(), request.status(), request.progress(),
-                request.plannedStartDate(), request.plannedEndDate(), request.actualStartDate(), request.actualEndDate()
+                parseOptionalId(request.stageId()), parseOptionalId(request.assigneeId()), request.priority(), request.status(), request.progress(),
+                request.plannedStartDate(), request.plannedEndDate(), request.actualStartDate(), request.actualEndDate(), request.weight()
         )));
     }
 
@@ -72,8 +72,8 @@ public final class ProjectTaskController {
         AuthController.LoginData currentUser = currentUser(session);
         return ApiResponse.success("任务修改成功", ProjectTaskVO.from(taskService.update(
                 taskId, userId(currentUser), currentUser.role(), request.title(), request.description(),
-                parseOptionalId(request.assigneeId()), request.priority(), request.status(), request.progress(),
-                request.plannedStartDate(), request.plannedEndDate(), request.actualStartDate(), request.actualEndDate()
+                parseOptionalId(request.stageId()), parseOptionalId(request.assigneeId()), request.priority(), request.status(), request.progress(),
+                request.plannedStartDate(), request.plannedEndDate(), request.actualStartDate(), request.actualEndDate(), request.weight()
         )));
     }
 
@@ -81,7 +81,7 @@ public final class ProjectTaskController {
     public ApiResponse<Void> delete(@PathVariable Long taskId, HttpSession session) {
         AuthController.LoginData currentUser = currentUser(session);
         taskService.delete(taskId, userId(currentUser), currentUser.role());
-        return ApiResponse.success("任务删除成功", null);
+        return ApiResponse.success("任务已停用", null);
     }
 
     @PatchMapping("/{taskId}/status")
@@ -104,7 +104,7 @@ public final class ProjectTaskController {
     ) {
         AuthController.LoginData currentUser = currentUser(session);
         return ApiResponse.success("任务进度更新成功", ProjectTaskVO.from(taskService.changeProgress(
-                taskId, userId(currentUser), currentUser.role(), request.progress()
+                taskId, userId(currentUser), currentUser.role(), request.progress(), request.description()
         )));
     }
 

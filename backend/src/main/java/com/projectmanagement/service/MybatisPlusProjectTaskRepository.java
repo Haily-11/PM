@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
+import java.time.LocalDateTime;
 
 @Repository
 public class MybatisPlusProjectTaskRepository implements ProjectTaskRepository {
@@ -57,8 +58,11 @@ public class MybatisPlusProjectTaskRepository implements ProjectTaskRepository {
     }
 
     @Override
-    public void deleteById(Long id) {
-        mapper.deleteById(id);
+    public void disableById(Long id) {
+        mapper.update(null, Wrappers.<ProjectTaskEntity>lambdaUpdate()
+                .eq(ProjectTaskEntity::getId, id)
+                .set(ProjectTaskEntity::getStatus, TaskStatus.CANCELLED.name())
+                .set(ProjectTaskEntity::getUpdatedAt, LocalDateTime.now()));
     }
 
     private static ProjectTask toDomain(ProjectTaskEntity entity) {
@@ -77,7 +81,10 @@ public class MybatisPlusProjectTaskRepository implements ProjectTaskRepository {
                 entity.getActualEndDate(),
                 entity.getCreatedBy(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt()
+                entity.getUpdatedAt(),
+                entity.getStageId(),
+                null,
+                entity.getWeight()
         );
     }
 
@@ -85,6 +92,7 @@ public class MybatisPlusProjectTaskRepository implements ProjectTaskRepository {
         return new ProjectTaskEntity(
                 task.id(),
                 task.projectId(),
+                task.stageId(),
                 task.assigneeId(),
                 task.title(),
                 task.description(),
@@ -97,7 +105,8 @@ public class MybatisPlusProjectTaskRepository implements ProjectTaskRepository {
                 task.actualEndDate(),
                 task.createdBy(),
                 task.createdAt(),
-                task.updatedAt()
+                task.updatedAt(),
+                task.weight()
         );
     }
 }

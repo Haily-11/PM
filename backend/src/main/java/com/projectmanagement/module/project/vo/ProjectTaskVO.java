@@ -4,6 +4,7 @@ import com.projectmanagement.module.project.entity.ProjectTask;
 import com.projectmanagement.module.project.entity.TaskPriority;
 import com.projectmanagement.module.project.entity.TaskStatus;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -11,6 +12,8 @@ import java.time.LocalDateTime;
 public record ProjectTaskVO(
         String id,
         String projectId,
+        String stageId,
+        String stageName,
         String assigneeId,
         String title,
         String description,
@@ -23,13 +26,16 @@ public record ProjectTaskVO(
         LocalDate actualEndDate,
         String createdBy,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        BigDecimal weight
 ) {
 
     public static ProjectTaskVO from(ProjectTask task) {
         return new ProjectTaskVO(
                 task.id().toString(),
                 task.projectId().toString(),
+                task.stageId() == null ? null : task.stageId().toString(),
+                task.stageName(),
                 task.assigneeId() == null ? null : task.assigneeId().toString(),
                 task.title(),
                 task.description(),
@@ -42,7 +48,8 @@ public record ProjectTaskVO(
                 task.actualEndDate(),
                 task.createdBy().toString(),
                 task.createdAt(),
-                task.updatedAt()
+                task.updatedAt(),
+                task.weight()
         );
     }
 }

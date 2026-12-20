@@ -37,6 +37,7 @@ public class MybatisPlusProjectMemberRepository implements ProjectMemberReposito
     public List<ProjectMember> findByProjectId(Long projectId) {
         return mapper.selectList(Wrappers.<ProjectMemberEntity>lambdaQuery()
                         .eq(ProjectMemberEntity::getProjectId, projectId)
+                        .eq(ProjectMemberEntity::getEnabled, true)
                         .orderByAsc(ProjectMemberEntity::getId)).stream()
                 .map(MybatisPlusProjectMemberRepository::toDomain)
                 .toList();
@@ -62,10 +63,20 @@ public class MybatisPlusProjectMemberRepository implements ProjectMemberReposito
     }
 
     @Override
-    public void deleteByProjectIdAndUserId(Long projectId, Long userId) {
-        mapper.delete(Wrappers.<ProjectMemberEntity>lambdaQuery()
+    public void disableByProjectIdAndUserId(Long projectId, Long userId) {
+        mapper.update(null, Wrappers.<ProjectMemberEntity>lambdaUpdate()
                 .eq(ProjectMemberEntity::getProjectId, projectId)
-                .eq(ProjectMemberEntity::getUserId, userId));
+                .eq(ProjectMemberEntity::getUserId, userId)
+                .set(ProjectMemberEntity::getEnabled, false));
+    }
+
+    @Override
+    public ProjectMember enableByProjectIdAndUserId(Long projectId, Long userId) {
+        mapper.update(null, Wrappers.<ProjectMemberEntity>lambdaUpdate()
+                .eq(ProjectMemberEntity::getProjectId, projectId)
+                .eq(ProjectMemberEntity::getUserId, userId)
+                .set(ProjectMemberEntity::getEnabled, true));
+        return findByProjectIdAndUserId(projectId, userId).orElseThrow();
     }
 
     private static ProjectMember toDomain(ProjectMemberEntity entity) {

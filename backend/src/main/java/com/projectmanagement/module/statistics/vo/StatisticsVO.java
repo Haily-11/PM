@@ -13,6 +13,13 @@ public record StatisticsVO(
         int taskCount,
         Map<String, Integer> taskStatusCounts,
         int averageTaskProgress,
-        int completedTaskCount
+        int completedTaskCount,
+        int overdueTaskCount,
+        Map<String, Integer> projectOwnerCounts,
+        Map<String, Integer> stageProgress,
+        Map<String, MemberTaskStatistics> memberTaskStatistics
 ) {
+
+    public record MemberTaskStatistics(int total, int completed, int completionRate) {
+    }
 }

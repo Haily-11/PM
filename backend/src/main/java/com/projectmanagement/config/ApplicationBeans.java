@@ -12,6 +12,10 @@ import com.projectmanagement.service.ProjectStatusLogRepository;
 import com.projectmanagement.service.ProjectMemberRepository;
 import com.projectmanagement.service.ProjectTaskService;
 import com.projectmanagement.service.ProjectTaskRepository;
+import com.projectmanagement.service.ProjectStageRepository;
+import com.projectmanagement.service.ProjectStageService;
+import com.projectmanagement.service.TaskProgressRepository;
+import com.projectmanagement.service.ProjectProgressService;
 import com.projectmanagement.service.StatisticsService;
 import com.projectmanagement.service.UserAdministrationRepository;
 import org.springframework.context.annotation.Bean;
@@ -74,17 +78,41 @@ public class ApplicationBeans {
             ProjectRepository projects,
             ProjectTaskRepository tasks,
             ProjectMemberRepository members,
-            UserAdministrationRepository users
+            UserAdministrationRepository users,
+            ProjectStageRepository stages,
+            TaskProgressRepository progressRecords,
+            ProjectProgressService progressCalculator
     ) {
-        return new ProjectTaskService(projects, tasks, members, users);
+        return new ProjectTaskService(projects, tasks, members, users, stages, progressRecords, progressCalculator);
+    }
+
+    @Bean
+    public ProjectStageService projectStageService(
+            ProjectRepository projects,
+            ProjectStageRepository stages,
+            ProjectMemberRepository members,
+            ProjectProgressService progressCalculator
+    ) {
+        return new ProjectStageService(projects, stages, members, progressCalculator);
     }
 
     @Bean
     public StatisticsService statisticsService(
             ProjectRepository projects,
             ProjectTaskRepository tasks,
-            ProjectMemberRepository members
+            ProjectMemberRepository members,
+            UserAdministrationRepository users,
+            ProjectStageRepository stages
     ) {
-        return new StatisticsService(projects, tasks, members);
+        return new StatisticsService(projects, tasks, members, users, stages);
+    }
+
+    @Bean
+    public ProjectProgressService projectProgressService(
+            ProjectRepository projects,
+            ProjectTaskRepository tasks,
+            ProjectStageRepository stages
+    ) {
+        return new ProjectProgressService(projects, tasks, stages);
     }
 }
