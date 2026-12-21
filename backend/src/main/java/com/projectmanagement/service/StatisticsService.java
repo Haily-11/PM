@@ -1,6 +1,7 @@
 package com.projectmanagement.service;
 
 import com.projectmanagement.module.auth.entity.UserRole;
+import com.projectmanagement.module.department.entity.Department;
 import com.projectmanagement.module.project.entity.Project;
 import com.projectmanagement.module.project.entity.ProjectStage;
 import com.projectmanagement.module.project.entity.ProjectStatus;
@@ -11,6 +12,7 @@ import com.projectmanagement.module.user.entity.ManagedUser;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,24 +28,28 @@ public final class StatisticsService {
     private final ProjectMemberRepository members;
     private final UserAdministrationRepository users;
     private final ProjectStageRepository stages;
+    private final DepartmentRepository departments;
 
     public StatisticsService(
             ProjectRepository projects,
             ProjectTaskRepository tasks,
             ProjectMemberRepository members,
             UserAdministrationRepository users,
-            ProjectStageRepository stages
+            ProjectStageRepository stages,
+            DepartmentRepository departments
     ) {
         this.projects = projects;
         this.tasks = tasks;
         this.members = members;
         this.users = users;
         this.stages = stages;
+        this.departments = departments;
     }
 
     public StatisticsVO overview(
             Long currentUserId, UserRole currentRole,
-            LocalDate startDate, LocalDate endDate, Long ownerId
+            LocalDate startDate, LocalDate endDate, Long ownerId,
+            Long departmentId, Long projectId
     ) {
         Set<Long> memberProjectIds = currentRole == UserRole.ADMIN
                 ? Set.of()
@@ -53,6 +59,8 @@ public final class StatisticsService {
                         || project.ownerId().equals(currentUserId)
                         || memberProjectIds.contains(project.id()))
                 .filter(project -> ownerId == null || project.ownerId().equals(ownerId))
+                .filter(project -> departmentId == null || project.departmentId().equals(departmentId))
+                .filter(project -> projectId == null || project.id().equals(projectId))
                 .filter(project -> startDate == null || project.plannedEndDate() == null
                         || !project.plannedEndDate().isBefore(startDate))
                 .filter(project -> endDate == null || project.plannedStartDate() == null
@@ -65,6 +73,10 @@ public final class StatisticsService {
                 .toList();
         Map<Long, ManagedUser> userMap = users.findAll("").stream()
                 .collect(Collectors.toMap(ManagedUser::id, Function.identity()));
+        Map<Long, Department> departmentMap = departments.findAll("").stream()
+                .collect(Collectors.toMap(Department::id, Function.identity()));
+        Map<Long, Project> projectMap = visibleProjects.stream()
+                .collect(Collectors.toMap(Project::id, Function.identity()));
         List<ProjectStage> visibleStages = stages.findAll().stream()
                 .filter(stage -> visibleProjectIds.contains(stage.projectId()))
                 .toList();
@@ -78,7 +90,9 @@ public final class StatisticsService {
                 visibleTasks.size(), taskStatusCounts(visibleTasks), averageTaskProgress(visibleTasks),
                 (int) visibleTasks.stream().filter(task -> task.status() == TaskStatus.COMPLETED).count(),
                 overdueTaskCount(visibleTasks), projectOwnerCounts(visibleProjects, userMap),
-                stageProgress(visibleStages), memberTaskStatistics(visibleTasks, userMap)
+                stageProgress(visibleStages, projectMap), memberTaskStatistics(visibleTasks, userMap),
+                departmentProjectCounts(visibleProjects, departmentMap), monthlyProjectCounts(visibleProjects),
+                overdueTasks(visibleTasks, projectMap, userMap)
         );
     }
 
@@ -123,10 +137,53 @@ public final class StatisticsService {
                 Collectors.collectingAndThen(Collectors.counting(), Long::intValue)));
     }
 
-    private Map<String, Integer> stageProgress(List<ProjectStage> values) {
+    private Map<String, Integer> stageProgress(
+            List<ProjectStage> values, Map<Long, Project> projectMap
+    ) {
         return values.stream().collect(Collectors.toMap(
-                stage -> stage.stageName() + "（项目" + stage.projectId() + "）",
+                stage -> stage.stageName() + "（" + projectName(projectMap, stage.projectId()) + "）",
                 ProjectStage::progress, (left, right) -> right, LinkedHashMap::new));
+    }
+
+    private Map<String, Integer> departmentProjectCounts(
+            List<Project> values, Map<Long, Department> departmentMap
+    ) {
+        return values.stream().collect(Collectors.groupingBy(
+                project -> departmentName(departmentMap, project.departmentId()),
+                LinkedHashMap::new,
+                Collectors.collectingAndThen(Collectors.counting(), Long::intValue)
+        ));
+    }
+
+    private Map<String, Integer> monthlyProjectCounts(List<Project> values) {
+        return values.stream()
+                .filter(project -> project.plannedStartDate() != null || project.createdAt() != null)
+                .collect(Collectors.groupingBy(
+                        project -> YearMonth.from(project.plannedStartDate() != null
+                                ? project.plannedStartDate() : project.createdAt().toLocalDate()).toString(),
+                        java.util.TreeMap::new,
+                        Collectors.collectingAndThen(Collectors.counting(), Long::intValue)
+                ));
+    }
+
+    private List<StatisticsVO.OverdueTaskDetails> overdueTasks(
+            List<ProjectTask> values,
+            Map<Long, Project> projectMap,
+            Map<Long, ManagedUser> userMap
+    ) {
+        return values.stream()
+                .filter(task -> task.plannedEndDate() != null)
+                .filter(task -> task.plannedEndDate().isBefore(LocalDate.now()))
+                .filter(task -> task.status() != TaskStatus.COMPLETED)
+                .filter(task -> task.status() != TaskStatus.CANCELLED)
+                .sorted(java.util.Comparator.comparing(ProjectTask::plannedEndDate))
+                .map(task -> new StatisticsVO.OverdueTaskDetails(
+                        task.id().toString(), task.title(), task.projectId().toString(),
+                        projectName(projectMap, task.projectId()),
+                        task.assigneeId() == null ? "未分配" : userName(userMap, task.assigneeId()),
+                        task.plannedEndDate()
+                ))
+                .toList();
     }
 
     private Map<String, StatisticsVO.MemberTaskStatistics> memberTaskStatistics(
@@ -150,5 +207,15 @@ public final class StatisticsService {
     private String userName(Map<Long, ManagedUser> userMap, Long userId) {
         ManagedUser user = userMap.get(userId);
         return user == null ? "未知用户" : user.displayName();
+    }
+
+    private String departmentName(Map<Long, Department> departmentMap, Long departmentId) {
+        Department department = departmentMap.get(departmentId);
+        return department == null ? "未知部门" : department.name();
+    }
+
+    private String projectName(Map<Long, Project> projectMap, Long projectId) {
+        Project project = projectMap.get(projectId);
+        return project == null ? "未知项目" : project.name();
     }
 }

@@ -4,6 +4,7 @@ import com.projectmanagement.module.auth.entity.UserRole;
 import com.projectmanagement.module.project.entity.ProjectMember;
 import com.projectmanagement.module.user.entity.ManagedUser;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /** 项目成员接口响应。 */
@@ -15,6 +16,9 @@ public record ProjectMemberVO(
         UserRole role,
         String memberRole,
         LocalDateTime joinedAt,
+        LocalDateTime exitTime,
+        BigDecimal plannedAllocation,
+        String remark,
         boolean enabled
 ) {
 
@@ -27,6 +31,9 @@ public record ProjectMemberVO(
                 user.role(),
                 member.memberRole(),
                 member.joinedAt(),
+                member.exitTime(),
+                member.plannedAllocation(),
+                member.remark(),
                 member.enabled() && user.enabled()
         );
     }

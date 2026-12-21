@@ -26,6 +26,8 @@ public final class StatisticsController {
             @RequestParam(required = false) LocalDate startDate,
             @RequestParam(required = false) LocalDate endDate,
             @RequestParam(required = false) Long ownerId,
+            @RequestParam(required = false) Long departmentId,
+            @RequestParam(required = false) Long projectId,
             HttpSession session
     ) {
         AuthController.LoginData currentUser = (AuthController.LoginData) session
@@ -34,7 +36,7 @@ public final class StatisticsController {
                 "查询成功",
                 statisticsService.overview(
                         Long.valueOf(currentUser.userId()),
-                        currentUser.role(), startDate, endDate, ownerId
+                        currentUser.role(), startDate, endDate, ownerId, departmentId, projectId
                 )
         );
     }

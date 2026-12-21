@@ -8,5 +8,7 @@ public interface TaskProgressRepository {
 
     TaskProgress create(TaskProgress progress);
 
+    List<TaskProgress> findAll();
+
     List<TaskProgress> findByTaskId(Long taskId);
 }

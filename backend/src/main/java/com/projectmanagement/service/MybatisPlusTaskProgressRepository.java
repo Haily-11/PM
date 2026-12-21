@@ -25,6 +25,15 @@ public class MybatisPlusTaskProgressRepository implements TaskProgressRepository
     }
 
     @Override
+    public List<TaskProgress> findAll() {
+        return mapper.selectList(Wrappers.<TaskProgressEntity>lambdaQuery()
+                        .orderByDesc(TaskProgressEntity::getRecordedAt)
+                        .orderByDesc(TaskProgressEntity::getId)).stream()
+                .map(MybatisPlusTaskProgressRepository::toDomain)
+                .toList();
+    }
+
+    @Override
     public List<TaskProgress> findByTaskId(Long taskId) {
         return mapper.selectList(Wrappers.<TaskProgressEntity>lambdaQuery()
                         .eq(TaskProgressEntity::getTaskId, taskId)

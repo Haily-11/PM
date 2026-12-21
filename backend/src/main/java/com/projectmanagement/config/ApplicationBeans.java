@@ -16,6 +16,7 @@ import com.projectmanagement.service.ProjectStageRepository;
 import com.projectmanagement.service.ProjectStageService;
 import com.projectmanagement.service.TaskProgressRepository;
 import com.projectmanagement.service.ProjectProgressService;
+import com.projectmanagement.service.MemberWorkbenchService;
 import com.projectmanagement.service.StatisticsService;
 import com.projectmanagement.service.UserAdministrationRepository;
 import org.springframework.context.annotation.Bean;
@@ -68,9 +69,10 @@ public class ApplicationBeans {
     public ProjectMemberService projectMemberService(
             ProjectRepository projects,
             ProjectMemberRepository members,
-            UserAdministrationRepository users
+            UserAdministrationRepository users,
+            ProjectTaskRepository tasks
     ) {
-        return new ProjectMemberService(projects, members, users);
+        return new ProjectMemberService(projects, members, users, tasks);
     }
 
     @Bean
@@ -102,9 +104,10 @@ public class ApplicationBeans {
             ProjectTaskRepository tasks,
             ProjectMemberRepository members,
             UserAdministrationRepository users,
-            ProjectStageRepository stages
+            ProjectStageRepository stages,
+            DepartmentRepository departments
     ) {
-        return new StatisticsService(projects, tasks, members, users, stages);
+        return new StatisticsService(projects, tasks, members, users, stages, departments);
     }
 
     @Bean
@@ -114,5 +117,17 @@ public class ApplicationBeans {
             ProjectStageRepository stages
     ) {
         return new ProjectProgressService(projects, tasks, stages);
+    }
+
+    @Bean
+    public MemberWorkbenchService memberWorkbenchService(
+            ProjectRepository projects,
+            ProjectTaskRepository tasks,
+            ProjectMemberRepository members,
+            ProjectStageRepository stages,
+            TaskProgressRepository progressRecords,
+            UserAdministrationRepository users
+    ) {
+        return new MemberWorkbenchService(projects, tasks, members, stages, progressRecords, users);
     }
 }

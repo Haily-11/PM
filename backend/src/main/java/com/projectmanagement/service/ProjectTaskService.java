@@ -81,6 +81,7 @@ public class ProjectTaskService {
         BigDecimal normalizedWeight = validateWeight(weight);
         validateStage(projectId, stageId);
         validateAssignee(projectId, assigneeId);
+        TaskState taskState = normalizeTaskState(status, progress, TaskStatus.TODO, 0);
         ProjectTask task = new ProjectTask(
                 null,
                 projectId,
@@ -88,8 +89,8 @@ public class ProjectTaskService {
                 requiredText(title),
                 optionalText(description),
                 priority == null ? TaskPriority.NORMAL : priority,
-                status == null ? (progress != null && progress == 100 ? TaskStatus.COMPLETED : TaskStatus.TODO) : status,
-                progress == null ? 0 : progress,
+                taskState.status(),
+                taskState.progress(),
                 plannedStartDate,
                 plannedEndDate,
                 actualStartDate,
@@ -132,6 +133,7 @@ public class ProjectTaskService {
         BigDecimal normalizedWeight = validateWeight(weight);
         validateStage(existing.projectId(), stageId);
         validateAssignee(existing.projectId(), assigneeId);
+        TaskState taskState = normalizeTaskState(status, progress, TaskStatus.TODO, 0);
         ProjectTask saved = tasks.save(new ProjectTask(
                 existing.id(),
                 existing.projectId(),
@@ -139,8 +141,8 @@ public class ProjectTaskService {
                 requiredText(title),
                 optionalText(description),
                 priority == null ? TaskPriority.NORMAL : priority,
-                status == null ? (progress != null && progress == 100 ? TaskStatus.COMPLETED : TaskStatus.TODO) : status,
-                progress == null ? 0 : progress,
+                taskState.status(),
+                taskState.progress(),
                 plannedStartDate,
                 plannedEndDate,
                 actualStartDate,
@@ -173,12 +175,21 @@ public class ProjectTaskService {
     ) {
         ProjectTask task = task(taskId);
         requireTaskOperator(task, currentUserId, currentRole);
+        if ((status == TaskStatus.TODO || status == TaskStatus.IN_PROGRESS) && task.progress() == 100) {
+            throw new InvalidProjectDataException("请先将任务进度调整到100以下，再修改任务状态");
+        }
+        int normalizedProgress = status == TaskStatus.COMPLETED ? 100 : task.progress();
         ProjectTask saved = tasks.save(new ProjectTask(
                 task.id(), task.projectId(), task.assigneeId(), task.title(), task.description(),
-                task.priority(), status, task.progress(), task.plannedStartDate(), task.plannedEndDate(),
+                task.priority(), status, normalizedProgress, task.plannedStartDate(), task.plannedEndDate(),
                 task.actualStartDate(), task.actualEndDate(), task.createdBy(), task.createdAt(), LocalDateTime.now(),
                 task.stageId(), task.stageName(), task.weight()
         ));
+        if (normalizedProgress != task.progress()) {
+            progressRecords.create(new TaskProgress(
+                    null, task.id(), normalizedProgress, "任务状态调整为已完成", currentUserId, LocalDateTime.now()
+            ));
+        }
         refreshProjectProgress(task.projectId());
         return saved;
     }
@@ -194,9 +205,19 @@ public class ProjectTaskService {
         ProjectTask task = task(taskId);
         requireTaskOperator(task, currentUserId, currentRole);
         validateProgress(progress);
+        TaskStatus normalizedStatus;
+        if (task.status() == TaskStatus.CANCELLED) {
+            normalizedStatus = TaskStatus.CANCELLED;
+        } else if (progress == 100) {
+            normalizedStatus = TaskStatus.COMPLETED;
+        } else if (task.status() == TaskStatus.COMPLETED) {
+            normalizedStatus = TaskStatus.IN_PROGRESS;
+        } else {
+            normalizedStatus = task.status();
+        }
         ProjectTask saved = tasks.save(new ProjectTask(
                 task.id(), task.projectId(), task.assigneeId(), task.title(), task.description(),
-                task.priority(), progress == 100 ? TaskStatus.COMPLETED : task.status(), progress, task.plannedStartDate(), task.plannedEndDate(),
+                task.priority(), normalizedStatus, progress, task.plannedStartDate(), task.plannedEndDate(),
                 task.actualStartDate(), task.actualEndDate(), task.createdBy(), task.createdAt(), LocalDateTime.now(),
                 task.stageId(), task.stageName(), task.weight()
         ));
@@ -285,6 +306,23 @@ public class ProjectTaskService {
         }
     }
 
+    private TaskState normalizeTaskState(
+            TaskStatus requestedStatus,
+            Integer requestedProgress,
+            TaskStatus defaultStatus,
+            int defaultProgress
+    ) {
+        TaskStatus normalizedStatus = requestedStatus == null ? defaultStatus : requestedStatus;
+        int normalizedProgress = requestedProgress == null ? defaultProgress : requestedProgress;
+        if (normalizedStatus == TaskStatus.CANCELLED) {
+            return new TaskState(normalizedStatus, normalizedProgress);
+        }
+        if (normalizedStatus == TaskStatus.COMPLETED || normalizedProgress == 100) {
+            return new TaskState(TaskStatus.COMPLETED, 100);
+        }
+        return new TaskState(normalizedStatus, normalizedProgress);
+    }
+
     private BigDecimal validateWeight(BigDecimal weight) {
         BigDecimal normalized = weight == null ? BigDecimal.ONE : weight;
         if (normalized.signum() < 0) {
@@ -331,5 +369,8 @@ public class ProjectTaskService {
     }
 
     public record ProgressDetails(TaskProgress progress, String recorderName) {
+    }
+
+    private record TaskState(TaskStatus status, int progress) {
     }
 }

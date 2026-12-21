@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /** 项目成员关系表映射实体。 */
@@ -16,6 +17,9 @@ public class ProjectMemberEntity {
     private Long userId;
     private String memberRole;
     private LocalDateTime joinedAt;
+    private LocalDateTime exitTime;
+    private BigDecimal plannedAllocation;
+    private String remark;
     private Boolean enabled;
 
     public ProjectMemberEntity() {
@@ -27,6 +31,9 @@ public class ProjectMemberEntity {
             Long userId,
             String memberRole,
             LocalDateTime joinedAt,
+            LocalDateTime exitTime,
+            BigDecimal plannedAllocation,
+            String remark,
             Boolean enabled
     ) {
         this.id = id;
@@ -34,6 +41,9 @@ public class ProjectMemberEntity {
         this.userId = userId;
         this.memberRole = memberRole;
         this.joinedAt = joinedAt;
+        this.exitTime = exitTime;
+        this.plannedAllocation = plannedAllocation;
+        this.remark = remark;
         this.enabled = enabled;
     }
 
@@ -42,5 +52,8 @@ public class ProjectMemberEntity {
     public Long getUserId() { return userId; }
     public String getMemberRole() { return memberRole; }
     public LocalDateTime getJoinedAt() { return joinedAt; }
+    public LocalDateTime getExitTime() { return exitTime; }
+    public BigDecimal getPlannedAllocation() { return plannedAllocation; }
+    public String getRemark() { return remark; }
     public Boolean getEnabled() { return enabled; }
 }

@@ -2,6 +2,7 @@ package com.projectmanagement.service;
 
 import com.projectmanagement.module.project.entity.ProjectStage;
 import com.projectmanagement.module.project.entity.ProjectTask;
+import com.projectmanagement.module.project.entity.TaskStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -52,14 +53,17 @@ public final class ProjectProgressService {
     }
 
     private int weightedTaskProgress(List<ProjectTask> values) {
-        if (values.isEmpty()) return 0;
-        BigDecimal totalWeight = values.stream()
+        List<ProjectTask> activeTasks = values.stream()
+                .filter(task -> task.status() != TaskStatus.CANCELLED)
+                .toList();
+        if (activeTasks.isEmpty()) return 0;
+        BigDecimal totalWeight = activeTasks.stream()
                 .map(task -> task.weight() == null ? BigDecimal.ONE : task.weight())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         if (totalWeight.signum() == 0) {
-            return (int) Math.round(values.stream().mapToInt(ProjectTask::progress).average().orElse(0));
+            return (int) Math.round(activeTasks.stream().mapToInt(ProjectTask::progress).average().orElse(0));
         }
-        BigDecimal weighted = values.stream()
+        BigDecimal weighted = activeTasks.stream()
                 .map(task -> BigDecimal.valueOf(task.progress())
                         .multiply(task.weight() == null ? BigDecimal.ONE : task.weight()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);

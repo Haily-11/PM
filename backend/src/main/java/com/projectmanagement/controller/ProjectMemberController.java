@@ -74,7 +74,10 @@ public final class ProjectMemberController {
                 projectId,
                 parseId(request.userId()),
                 userId(currentUser),
-                currentUser.role()
+                currentUser.role(),
+                request.memberRole(),
+                request.plannedAllocation(),
+                request.remark()
         );
         return ApiResponse.success(
                 "项目成员添加成功",

@@ -6,6 +6,7 @@ import com.projectmanagement.module.project.entity.ProjectMember;
 import com.projectmanagement.module.project.entity.ProjectMemberEntity;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -20,13 +21,22 @@ public class MybatisPlusProjectMemberRepository implements ProjectMemberReposito
     }
 
     @Override
-    public ProjectMember create(Long projectId, Long userId, String memberRole) {
+    public ProjectMember create(
+            Long projectId,
+            Long userId,
+            String memberRole,
+            BigDecimal plannedAllocation,
+            String remark
+    ) {
         ProjectMemberEntity entity = new ProjectMemberEntity(
                 null,
                 projectId,
                 userId,
                 memberRole,
                 LocalDateTime.now(),
+                null,
+                plannedAllocation,
+                remark,
                 true
         );
         mapper.insert(entity);
@@ -67,14 +77,26 @@ public class MybatisPlusProjectMemberRepository implements ProjectMemberReposito
         mapper.update(null, Wrappers.<ProjectMemberEntity>lambdaUpdate()
                 .eq(ProjectMemberEntity::getProjectId, projectId)
                 .eq(ProjectMemberEntity::getUserId, userId)
-                .set(ProjectMemberEntity::getEnabled, false));
+                .set(ProjectMemberEntity::getEnabled, false)
+                .set(ProjectMemberEntity::getExitTime, LocalDateTime.now()));
     }
 
     @Override
-    public ProjectMember enableByProjectIdAndUserId(Long projectId, Long userId) {
+    public ProjectMember enableByProjectIdAndUserId(
+            Long projectId,
+            Long userId,
+            String memberRole,
+            BigDecimal plannedAllocation,
+            String remark
+    ) {
         mapper.update(null, Wrappers.<ProjectMemberEntity>lambdaUpdate()
                 .eq(ProjectMemberEntity::getProjectId, projectId)
                 .eq(ProjectMemberEntity::getUserId, userId)
+                .set(ProjectMemberEntity::getMemberRole, memberRole)
+                .set(ProjectMemberEntity::getJoinedAt, LocalDateTime.now())
+                .set(ProjectMemberEntity::getExitTime, null)
+                .set(ProjectMemberEntity::getPlannedAllocation, plannedAllocation)
+                .set(ProjectMemberEntity::getRemark, remark)
                 .set(ProjectMemberEntity::getEnabled, true));
         return findByProjectIdAndUserId(projectId, userId).orElseThrow();
     }
@@ -86,6 +108,9 @@ public class MybatisPlusProjectMemberRepository implements ProjectMemberReposito
                 entity.getUserId(),
                 entity.getMemberRole(),
                 entity.getJoinedAt(),
+                entity.getExitTime(),
+                entity.getPlannedAllocation(),
+                entity.getRemark(),
                 Boolean.TRUE.equals(entity.getEnabled())
         );
     }
